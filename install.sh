@@ -707,6 +707,30 @@ menu() {
   done
 }
 
+# Bila installer dijalankan sendirian (mis. curl satu baris tanpa mengextract
+# paket), unduh sisa file paket dari GitHub dulu.
+ensure_sibling_files() {
+  [[ -f $SCRIPT_DIR/manage.py ]] && return 0
+  echo "File paket tidak lengkap di folder ini."
+  echo "Mengunduh paket GarudaStore VPN Installer dari GitHub..."
+  local tmp
+  tmp=$(mktemp -d)
+  if ! curl -fsSL "https://codeload.github.com/domainsi/garudastore-vpn-installer/tar.gz/refs/heads/main" | tar -xz -C "$tmp"; then
+    echo -e "${red}Gagal mengunduh paket. Cek koneksi internet, atau unduh zip rilis v1.0.0 dari GitHub dan ekstrak manual.${reset}"
+    rm -rf "$tmp"
+    exit 1
+  fi
+  # Jangan timpa install.sh yang sedang berjalan (bash membaca script per offset).
+  rm -f "$tmp"/*/install.sh
+  cp -r "$tmp"/*/. "$SCRIPT_DIR/" 2>/dev/null || cp -r "$tmp"/* "$SCRIPT_DIR/"
+  rm -rf "$tmp"
+  if [[ ! -f $SCRIPT_DIR/manage.py ]]; then
+    echo -e "${red}manage.py tetap tidak ditemukan setelah unduhan.${reset}"
+    exit 1
+  fi
+}
+ensure_sibling_files
+
 # Passthrough perintah manajemen (untuk bot/integrasi nanti):
 #   ./install.sh add-vless <user> <hari> | add-ssh <user> <hari> [pass] | list | del ... | cleanup
 if [[ "${1:-}" =~ ^(add-vless|add-vmess|add-trojan|add-ss|add-ssh|del|renew|list|cleanup)$ ]]; then
