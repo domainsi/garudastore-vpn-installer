@@ -1,0 +1,7 @@
+backups/
+node_modules/
+__pycache__/
+service-alert-state.json
+*.log
+license.key
+config.env
