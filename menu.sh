@@ -1,7 +1,18 @@
 #!/usr/bin/env bash
 # GarudaStore VPN Manager — ketik `menu` di terminal untuk membuka panel ini.
-MANAGE="/root/vpn-installer/manage.py"
 if [[ -f /etc/garuda-vpn/config.env ]]; then set -a; . /etc/garuda-vpn/config.env; set +a; fi
+# Lokasi manage.py: dari config.env (GARUDA_MANAGE), folder skrip ini, atau
+# lokasi paket yang umum — supaya `menu` tetap jalan walau paket diekstrak
+# di folder mana pun.
+SELF_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" 2>/dev/null && pwd)"
+MANAGE="${GARUDA_MANAGE:-}"
+if [[ -z $MANAGE || ! -f $MANAGE ]]; then
+  MANAGE=""
+  for cand in "$SELF_DIR/manage.py" /root/vpn-installer/manage.py /root/garudastore-vpn-installer/manage.py; do
+    if [[ -f $cand ]]; then MANAGE="$cand"; break; fi
+  done
+fi
+MANAGE="${MANAGE:-$SELF_DIR/manage.py}"
 DOMAIN="${GARUDA_DOMAIN:-vpn.garudastore.my.id}"
 
 green="\e[38;5;82m"

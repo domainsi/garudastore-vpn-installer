@@ -114,6 +114,7 @@ GARUDA_DOMAIN="$DOMAIN"
 GARUDA_LOCATION="$GARUDA_LOCATION"
 GARUDA_WEBSITE="$GARUDA_WEBSITE"
 GARUDA_PUBLIC_IP="$ip"
+GARUDA_MANAGE="$SCRIPT_DIR/manage.py"
 EOF
   chmod 644 /etc/garuda-vpn/config.env
   echo "  Domain: $DOMAIN | Lokasi: $GARUDA_LOCATION"
@@ -661,50 +662,12 @@ install_all() {
 pause() { read -rp "Tekan Enter untuk lanjut..." _; }
 
 menu() {
-  while true; do
-    clear
-    echo -e "${green}====== GARUDASTORE VPN MANAGER ======${reset}"
-    echo "1) Tambah akun VLESS"
-    echo "2) Tambah akun VMess"
-    echo "3) Tambah akun Trojan"
-    echo "4) Tambah akun Shadowsocks"
-    echo "5) Tambah akun SSH"
-    echo "6) Hapus akun"
-    echo "7) Perpanjang akun"
-    echo "8) List semua akun"
-    echo "9) Restart service Xray"
-    echo "0) Keluar"
-    read -rp "Pilih menu: " choice
-    case "$choice" in
-      1|2|3|4)
-        proto="${choice/#1/vless}"; proto="${proto/#2/vmess}"; proto="${proto/#3/trojan}"; proto="${proto/#4/ss}"
-        read -rp "Username: " user
-        read -rp "Masa aktif (hari): " days
-        python3 "$MANAGE" "add-$proto" "$user" "$days" || true
-        ;;
-      5)
-        read -rp "Username SSH: " user
-        read -rp "Masa aktif (hari): " days
-        python3 "$MANAGE" add-ssh "$user" "$days" || true
-        ;;
-      6)
-        read -rp "Protokol (vless/vmess/trojan/ss/ssh): " proto
-        read -rp "Username: " user
-        python3 "$MANAGE" del "$proto" "$user" || true
-        ;;
-      7)
-        read -rp "Protokol (vless/vmess/trojan/ss/ssh): " proto
-        read -rp "Username: " user
-        read -rp "Tambah hari: " days
-        python3 "$MANAGE" renew "$proto" "$user" "$days" || true
-        ;;
-      8) python3 "$MANAGE" list ;;
-      9) systemctl restart xray && echo "Xray direstart." ;;
-      0) break ;;
-      *) echo -e "${red}Pilihan tidak dikenal.${reset}" ;;
-    esac
-    pause
-  done
+  # Pakai panel penuh yang sama dengan perintah `menu` global, bukan menu
+  # ringkas versi lama yang hanya ada di installer.
+  if [[ -x /usr/local/bin/menu ]]; then
+    exec /usr/local/bin/menu
+  fi
+  exec bash "$SCRIPT_DIR/menu.sh"
 }
 
 # Bila installer dijalankan sendirian (mis. curl satu baris tanpa mengextract
