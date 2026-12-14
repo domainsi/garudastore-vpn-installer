@@ -180,6 +180,69 @@ speedtest_flow() {
   echo "  🇸🇬 Server Singapura (Tencent) — hasil bisa berubah sesuai kepadatan jaringan."
 }
 
+# Daftar akun bernomor, dipakai menu Detail & Perpanjang supaya username tidak
+# perlu diketik manual. Sukses: PICK_PROTO + PICK_USER terisi, return 0.
+# Batal / belum ada akun / EOF: return 1.
+pick_account() {
+  local title="$1" data count choice idx
+  data=$(python3 "$MANAGE" list --json 2>/dev/null || true)
+  count=$(printf '%s' "$data" | python3 -c "import json,sys
+try:
+    print(len(json.load(sys.stdin)))
+except Exception:
+    print(0)" 2>/dev/null || echo 0)
+
+  section_title "$title"
+  if [[ -z $count || $count == "0" ]]; then
+    echo -e "  ${yellow}Belum ada akun sama sekali.${reset}"
+    return 1
+  fi
+
+  printf '%s' "$data" | python3 -c "
+import json, sys
+from datetime import datetime
+for i, it in enumerate(json.load(sys.stdin), 1):
+    exp = datetime.fromtimestamp(it['expiresAt'] / 1000).strftime('%Y-%m-%d') if it.get('expiresAt') else '-'
+    st = 'AKTIF' if it['active'] else 'EXPIRED'
+    print(f\"  [{i}] {it['proto'].upper():<8} {it['user']:<20} s.d. {exp}  [{st}]\")"
+  echo "  [0] Batal"
+  echo ""
+
+  while true; do
+    read -rp "  ❯ Nomor akun: " choice || return 1
+    if [[ -z $choice || $choice == "0" ]]; then
+      echo "  Dibatalkan."
+      return 1
+    fi
+    if [[ $choice =~ ^[0-9]+$ ]] && (( 10#$choice >= 1 && 10#$choice <= count )); then
+      idx=$((10#$choice - 1))
+      PICK_PROTO=$(printf '%s' "$data" | python3 -c "import json,sys; print(json.load(sys.stdin)[int(sys.argv[1])]['proto'])" "$idx")
+      PICK_USER=$(printf '%s' "$data" | python3 -c "import json,sys; print(json.load(sys.stdin)[int(sys.argv[1])]['user'])" "$idx")
+      return 0
+    fi
+    echo -e "  ${red}Nomor tidak valid. Pilih 1-$count, atau 0 untuk batal.${reset}"
+  done
+}
+
+detail_flow() {
+  pick_account "Detail Akun" || return 0
+  echo ""
+  python3 "$MANAGE" show "$PICK_PROTO" "$PICK_USER" || true
+}
+
+renew_flow() {
+  local days
+  pick_account "Perpanjang Akun" || return 0
+  echo ""
+  read -rp "  Tambah hari [30]: " days
+  days=${days:-30}
+  if ! [[ $days =~ ^[0-9]+$ ]] || (( 10#$days < 1 )); then
+    echo -e "  ${red}Jumlah hari harus angka lebih dari 0.${reset}"
+    return 0
+  fi
+  python3 "$MANAGE" renew "$PICK_PROTO" "$PICK_USER" "$((10#$days))" || true
+}
+
 delete_flow() {
   local data count choice confirm proto user label
   section_title "Hapus Akun"
@@ -391,20 +454,9 @@ menu_loop() {
       6) trial_flow ;;
       7) package_flow ;;
       8) section_title "List Semua Akun"; python3 "$MANAGE" list ;;
-      9)
-        section_title "Detail Akun"
-        read -rp "  Protokol (vless/vmess/trojan/ss/ssh): " proto
-        read -rp "  Username: " user
-        python3 "$MANAGE" show "$proto" "$user" || true
-        ;;
+      9) detail_flow ;;
       10) delete_flow ;;
-      11)
-        section_title "Perpanjang Akun"
-        read -rp "  Protokol (vless/vmess/trojan/ss/ssh): " proto
-        read -rp "  Username: " user
-        read -rp "  Tambah hari: " days
-        python3 "$MANAGE" renew "$proto" "$user" "$days" || true
-        ;;
+      11) renew_flow ;;
       12)
         systemctl restart xray && echo -e "${green}✓ Xray berhasil direstart.${reset}"
         ;;
