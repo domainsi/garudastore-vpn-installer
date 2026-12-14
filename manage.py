@@ -361,7 +361,7 @@ def print_account(proto, user, rec):
 def validate_username(user, pattern):
     if not pattern.match(user):
         raise SystemExit(
-            "Username tidak valid (3-20 karakter huruf kecil/angka/underscore, "
+            "Username tidak valid (3-20 karakter huruf kecil/angka/underscore/tanda hubung, "
             "diawali huruf)."
         )
 
@@ -372,7 +372,7 @@ def new_expiry(days):
 
 def add_xray_account(proto, user, days):
     import re
-    validate_username(user, re.compile(r"^[a-z][a-z0-9_]{2,19}$"))
+    validate_username(user, re.compile(r"^[a-z][a-z0-9_-]{2,19}$"))
     state = load_state()
     bucket = state.setdefault(proto, {})
     if user in bucket and (not bucket[user].get("expiresAt") or bucket[user]["expiresAt"] > now_ms()):
